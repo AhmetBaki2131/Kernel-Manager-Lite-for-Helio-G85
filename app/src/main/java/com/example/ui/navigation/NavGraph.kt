@@ -121,7 +121,10 @@ fun AppNavGraph(
             composable(Screen.Cpu.route) {
                 CpuControlScreen()
             }
-            composable(Screen.Gaming.route) {\n                GamingDashboardScreen()\n            }\n            composable(Screen.Gpu.route) {
+            composable(Screen.Gaming.route) {
+                GamingDashboardScreen()
+            }
+            composable(Screen.Gpu.route) {
                 GpuControlScreen()
             }
             composable(Screen.Zram.route) {

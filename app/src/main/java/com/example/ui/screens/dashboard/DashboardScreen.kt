@@ -42,7 +42,7 @@ fun DashboardScreen(
                 title = {
                     Column {
                         Text(
-                            text = "KERNEL MANAGER LITE",
+                            text = "A05 BRAWL CUSTOM",
                             style = MaterialTheme.typography.labelSmall,
                             letterSpacing = 1.2.sp,
                             fontWeight = FontWeight.Bold,

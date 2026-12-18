@@ -55,6 +55,7 @@ private data class GamingDeviceStats(
     val thermalStatus: String = "Unknown"
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun GamingDashboardScreen() {
     val context = LocalContext.current

@@ -17,7 +17,8 @@ sealed class Screen(
     object Benchmark : Screen("benchmark", "Benchmark", Icons.Default.Assessment)
     object AiHistory : Screen("ai_history", "AI History", Icons.Default.HistoryEdu)
     object Cpu : Screen("cpu", "CPU Control", Icons.Default.Memory)
-    object Gpu : Screen("gpu", "GPU Control", Icons.Default.Speed)\n    object Gaming : Screen("gaming", "Gaming", Icons.Default.SportsEsports)
+    object Gpu : Screen("gpu", "GPU Control", Icons.Default.Speed)
+    object Gaming : Screen("gaming", "Gaming", Icons.Default.SportsEsports)
     object Zram : Screen("zram", "ZRAM", Icons.Default.Storage)
     object Scheduler : Screen("scheduler", "I/O Scheduler", Icons.Default.SdCard)
     object Profiles : Screen("profiles", "Profiles", Icons.Default.Tune)
@@ -27,7 +28,8 @@ sealed class Screen(
 
     companion object {
         val bottomNavScreens = listOf(
-            Dashboard,\n            Gaming,
+            Dashboard,
+            Gaming,
             AiAnalyzer,
             AiDoctor,
             SysfsExplorer,

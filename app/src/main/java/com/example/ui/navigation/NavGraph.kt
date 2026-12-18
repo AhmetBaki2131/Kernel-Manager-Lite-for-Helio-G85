@@ -26,6 +26,7 @@ import com.example.ui.screens.aianalyzer.AiAnalyzerScreen
 import com.example.ui.screens.cpu.CpuControlScreen
 import com.example.ui.screens.dashboard.DashboardScreen
 import com.example.ui.screens.gpu.GpuControlScreen
+import com.example.ui.screens.gaming.GamingDashboardScreen
 import com.example.ui.screens.logs.LogsScreen
 import com.example.ui.screens.profiles.ProfilesScreen
 import com.example.ui.screens.scheduler.IoSchedulerScreen
@@ -120,7 +121,7 @@ fun AppNavGraph(
             composable(Screen.Cpu.route) {
                 CpuControlScreen()
             }
-            composable(Screen.Gpu.route) {
+            composable(Screen.Gaming.route) {\n                GamingDashboardScreen()\n            }\n            composable(Screen.Gpu.route) {
                 GpuControlScreen()
             }
             composable(Screen.Zram.route) {

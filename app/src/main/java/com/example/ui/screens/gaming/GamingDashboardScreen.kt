@@ -1,8 +1,13 @@
 package com.example.ui.screens.gaming
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,6 +41,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +73,27 @@ fun GamingDashboardScreen() {
     var sessionActive by rememberSaveable { mutableStateOf(false) }
     var sessionStartedAt by rememberSaveable { mutableLongStateOf(0L) }
     var elapsedSeconds by rememberSaveable { mutableLongStateOf(0L) }
+    val overlayPreferences = remember(context) {
+        context.getSharedPreferences(GameOverlayConfig.PREFERENCES, android.content.Context.MODE_PRIVATE)
+    }
+    var overlayActive by remember {
+        mutableStateOf(overlayPreferences.getBoolean(GameOverlayService.KEY_OVERLAY_ACTIVE, false))
+    }
+    var overlayTextSize by remember {
+        mutableFloatStateOf(
+            GameOverlayConfig.clampTextSize(
+                overlayPreferences.getFloat(GameOverlayConfig.TEXT_SIZE_SP, GameOverlayConfig.DEFAULT_TEXT_SIZE_SP)
+            )
+        )
+    }
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            GameOverlayService.start(context)
+            overlayActive = true
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, _ ->
@@ -80,6 +108,14 @@ fun GamingDashboardScreen() {
         while (isActive) {
             stats = readGamingDeviceStats(context)
             delay(DEVICE_STATS_REFRESH_MS)
+        }
+    }
+
+    LaunchedEffect(overlayActive, overlayTextSize) {
+        overlayPreferences.edit().putFloat(GameOverlayConfig.TEXT_SIZE_SP, overlayTextSize).apply()
+        if (overlayActive) {
+            delay(200L)
+            GameOverlayService.updateSettings(context)
         }
     }
 
@@ -123,7 +159,28 @@ fun GamingDashboardScreen() {
                 .coerceAtLeast(0L)
             sessionActive = false
         },
-        onRefresh = { scope.launch { stats = readGamingDeviceStats(context) } }
+        onRefresh = { scope.launch { stats = readGamingDeviceStats(context) } },
+        overlayActive = overlayActive,
+        overlayTextSize = overlayTextSize,
+        onToggleOverlay = {
+            if (overlayActive) {
+                GameOverlayService.stop(context)
+                overlayActive = false
+            } else if (Settings.canDrawOverlays(context)) {
+                GameOverlayService.start(context)
+                overlayActive = true
+            } else {
+                overlayPermissionLauncher.launch(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                )
+            }
+        },
+        onOverlayTextSizeChange = { size ->
+            overlayTextSize = GameOverlayConfig.clampTextSize(size)
+        }
     )
 }
 
@@ -135,7 +192,11 @@ internal fun GamingDashboardContent(
     sessionActive: Boolean,
     onStartSession: () -> Unit,
     onStopSession: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    overlayActive: Boolean = false,
+    overlayTextSize: Float = GameOverlayConfig.DEFAULT_TEXT_SIZE_SP,
+    onToggleOverlay: () -> Unit = {},
+    onOverlayTextSizeChange: (Float) -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -241,6 +302,14 @@ internal fun GamingDashboardContent(
                 )
             }
             item {
+                OverlayControlCard(
+                    active = overlayActive,
+                    textSizeSp = overlayTextSize,
+                    onToggle = onToggleOverlay,
+                    onTextSizeChange = onOverlayTextSizeChange
+                )
+            }
+            item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -266,6 +335,52 @@ internal fun GamingDashboardContent(
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun OverlayControlCard(
+    active: Boolean,
+    textSizeSp: Float,
+    onToggle: () -> Unit,
+    onTextSizeChange: (Float) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("In-game mini overlay", style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Shows session time, RAM, battery, temperature and Android thermal status over your game. Drag it to move; tap × to close.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Overlay text size: ${textSizeSp.toInt()} sp", style = MaterialTheme.typography.labelLarge)
+            Slider(
+                value = textSizeSp,
+                onValueChange = onTextSizeChange,
+                valueRange = GameOverlayConfig.MIN_TEXT_SIZE_SP..GameOverlayConfig.MAX_TEXT_SIZE_SP,
+                steps = 11,
+                modifier = Modifier.testTag("overlay_text_size_slider")
+            )
+            Button(
+                onClick = onToggle,
+                modifier = Modifier.fillMaxWidth().testTag("toggle_game_overlay")
+            ) {
+                Text(if (active) "Stop in-game overlay" else "Enable in-game overlay")
+            }
+            Text(
+                if (active) "Overlay is active. A persistent Android notification is shown while it runs."
+                else "Android will ask for permission to display over other apps.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

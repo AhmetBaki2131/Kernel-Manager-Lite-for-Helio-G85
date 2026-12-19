@@ -18,8 +18,6 @@ object RootShell {
     private const val TAG = "RootShell"
 
     init {
-        // Configure Shell settings if needed
-        Shell.enableVerboseLogging = true
         Shell.setDefaultBuilder(
             Shell.Builder.create()
                 .setFlags(Shell.FLAG_REDIRECT_STDERR)

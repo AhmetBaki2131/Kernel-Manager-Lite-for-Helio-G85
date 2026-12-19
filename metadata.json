@@ -1,6 +1,6 @@
 {
-  "name": "Kernel Manager Lite",
-  "description": "Root kernel management tool for CPU, GPU, ZRAM, I/O schedulers, and performance profiles.",
+  "name": "A05 Brawl Custom",
+  "description": "Galaxy A05 gaming companion with device health metrics, session tracking, and supported kernel controls.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

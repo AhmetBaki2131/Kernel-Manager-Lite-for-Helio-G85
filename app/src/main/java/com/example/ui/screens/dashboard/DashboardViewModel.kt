@@ -8,11 +8,9 @@ import com.example.data.local.SettingsDataStore
 import com.example.data.model.*
 import com.example.data.repository.KernelRepository
 import com.example.root.SysfsHelper
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class DashboardUiState(
@@ -36,7 +34,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         loadDashboardData()
-        startLiveUpdates()
     }
 
     fun loadDashboardData() {
@@ -69,20 +66,21 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun startLiveUpdates() {
-        viewModelScope.launch {
-            while (isActive) {
-                delay(3000) // Poll every 3s
-                val context = getApplication<Application>()
-                val ram = SysfsHelper.getRamInfo(context)
-                val thermal = SysfsHelper.getThermalInfo(context)
-                val cpu = SysfsHelper.getCpuInfo()
-                _uiState.value = _uiState.value.copy(
-                    ramInfo = ram,
-                    thermalInfo = thermal,
-                    cpuInfo = cpu
-                )
-            }
+    suspend fun refreshLiveMetrics() {
+        try {
+            val context = getApplication<Application>()
+            val ram = SysfsHelper.getRamInfo(context)
+            val thermal = SysfsHelper.getThermalInfo(context)
+            val cpu = SysfsHelper.getCpuInfo()
+            _uiState.value = _uiState.value.copy(
+                ramInfo = ram,
+                thermalInfo = thermal,
+                cpuInfo = cpu
+            )
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Live system metrics are unavailable: ${e.localizedMessage}"
+            )
         }
     }
 }

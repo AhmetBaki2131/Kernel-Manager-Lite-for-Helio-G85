@@ -23,6 +23,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Kernel Manager Lite"
+rootProject.name = "A05 Brawl Custom"
 
 include(":app")

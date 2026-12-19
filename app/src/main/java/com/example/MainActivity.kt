@@ -9,7 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.example.data.local.SettingsDataStore
 import com.example.ui.navigation.AppNavGraph
-import com.example.ui.theme.KernelManagerTheme
+import com.example.ui.theme.A05BrawlCustomTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
-            KernelManagerTheme(
+            A05BrawlCustomTheme(
                 darkTheme = isDark,
                 dynamicColor = dynamicColor
             ) {

@@ -50,7 +50,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
-fun KernelManagerTheme(
+fun A05BrawlCustomTheme(
     darkTheme: Boolean = true, // Default to Dark / Immersive UI theme
     dynamicColor: Boolean = false, // Use our handcrafted Immersive UI palette
     content: @Composable () -> Unit

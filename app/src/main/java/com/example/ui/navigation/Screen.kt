@@ -25,18 +25,23 @@ sealed class Screen(
     object Terminal : Screen("terminal", "Terminal", Icons.Default.Terminal)
     object Logs : Screen("logs", "Logs", Icons.Default.History)
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
+    object More : Screen("more", "More", Icons.Default.Menu)
 
     companion object {
         val bottomNavScreens = listOf(
             Dashboard,
             Gaming,
+            Benchmark,
+            Cpu,
+            More
+        )
+
+        val moreScreens = listOf(
             AiAnalyzer,
             AiDoctor,
             SysfsExplorer,
-            Benchmark,
             BackupRestore,
             AiHistory,
-            Cpu,
             Gpu,
             Zram,
             Scheduler,

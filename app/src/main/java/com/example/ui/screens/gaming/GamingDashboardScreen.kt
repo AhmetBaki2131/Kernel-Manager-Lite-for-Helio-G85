@@ -1,13 +1,8 @@
 package com.example.ui.screens.gaming
 
-import android.app.ActivityManager
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import android.os.Build
-import android.os.SystemClock
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +22,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -34,47 +31,112 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
-import java.util.Locale
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
-private data class GamingDeviceStats(
-    val totalRamMb: Long = 0,
-    val availableRamMb: Long = 0,
-    val batteryPercent: Int = -1,
-    val batteryTempC: Float? = null,
-    val thermalStatus: String = "Unknown"
-)
+private const val DEVICE_STATS_REFRESH_MS = 15_000L
+private const val SESSION_TICK_MS = 1_000L
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun GamingDashboardScreen() {
     val context = LocalContext.current
-    var stats by remember { mutableStateOf(readStats(context)) }
-    var sessionActive by remember { mutableStateOf(false) }
-    var sessionStartedAt by remember { mutableLongStateOf(0L) }
-    var elapsedSeconds by remember { mutableLongStateOf(0L) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    var stats by remember { mutableStateOf(GamingDeviceStats()) }
+    var screenVisible by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    var sessionActive by rememberSaveable { mutableStateOf(false) }
+    var sessionStartedAt by rememberSaveable { mutableLongStateOf(0L) }
+    var elapsedSeconds by rememberSaveable { mutableLongStateOf(0L) }
 
-    LaunchedEffect(sessionActive) {
-        while (true) {
-            stats = readStats(context)
-            if (sessionActive) {
-                elapsedSeconds = ((SystemClock.elapsedRealtime() - sessionStartedAt) / 1000L)
-                    .coerceAtLeast(0L)
-            }
-            delay(3000)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            screenVisible = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(screenVisible) {
+        if (!screenVisible) return@LaunchedEffect
+        while (isActive) {
+            stats = readGamingDeviceStats(context)
+            delay(DEVICE_STATS_REFRESH_MS)
         }
     }
 
+    LaunchedEffect(screenVisible, sessionActive, sessionStartedAt) {
+        if (!screenVisible || !sessionActive) return@LaunchedEffect
+        while (isActive) {
+            elapsedSeconds = ((SystemClock.elapsedRealtime() - sessionStartedAt) / 1_000L)
+                .coerceAtLeast(0L)
+            delay(SESSION_TICK_MS)
+        }
+    }
+
+    DisposableEffect(screenVisible, context) {
+        if (!screenVisible || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            onDispose { }
+        } else {
+            val powerManager = context.getSystemService(PowerManager::class.java)
+            val listener = PowerManager.OnThermalStatusChangedListener { status ->
+                stats = stats.copy(thermalStatus = thermalStatusLabel(status))
+            }
+            val registered = powerManager?.let {
+                runCatching { it.addThermalStatusListener(listener) }.isSuccess
+            } ?: false
+            onDispose {
+                if (registered) runCatching { powerManager?.removeThermalStatusListener(listener) }
+            }
+        }
+    }
+
+    GamingDashboardContent(
+        stats = stats,
+        elapsedSeconds = elapsedSeconds,
+        sessionActive = sessionActive,
+        onStartSession = {
+            sessionStartedAt = SystemClock.elapsedRealtime()
+            elapsedSeconds = 0L
+            sessionActive = true
+        },
+        onStopSession = {
+            elapsedSeconds = ((SystemClock.elapsedRealtime() - sessionStartedAt) / 1_000L)
+                .coerceAtLeast(0L)
+            sessionActive = false
+        },
+        onRefresh = { scope.launch { stats = readGamingDeviceStats(context) } }
+    )
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun GamingDashboardContent(
+    stats: GamingDeviceStats,
+    elapsedSeconds: Long,
+    sessionActive: Boolean,
+    onStartSession: () -> Unit,
+    onStopSession: () -> Unit,
+    onRefresh: () -> Unit
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -93,7 +155,7 @@ fun GamingDashboardScreen() {
                     }
                 },
                 actions = {
-                    androidx.compose.material3.IconButton(onClick = { stats = readStats(context) }) {
+                    IconButton(onClick = onRefresh) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh device stats")
                     }
                 },
@@ -104,7 +166,10 @@ fun GamingDashboardScreen() {
         }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -115,8 +180,11 @@ fun GamingDashboardScreen() {
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.SportsEsports, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                Icons.Default.SportsEsports,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                             Text("Gaming session", style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold)
                         }
@@ -126,50 +194,48 @@ fun GamingDashboardScreen() {
                             fontWeight = FontWeight.Bold)
                         Text(
                             if (sessionActive) "Session tracking is active on this device."
-                            else "Start a session to record how long you play.",
+                            else "Start a session to track your play time.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(12.dp))
                         if (sessionActive) {
-                            OutlinedButton(onClick = { sessionActive = false }, modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onStopSession, modifier = Modifier.fillMaxWidth()) {
                                 Text("Stop session")
                             }
                         } else {
-                            Button(
-                                onClick = {
-                                    sessionStartedAt = SystemClock.elapsedRealtime() - elapsedSeconds * 1000L
-                                    sessionActive = true
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Start session") }
+                            Button(onClick = onStartSession, modifier = Modifier.fillMaxWidth()) {
+                                Text("Start session")
+                            }
                         }
                     }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MetricCard(
-                        title = "RAM available",
-                        value = if (stats.totalRamMb > 0) "${stats.availableRamMb} MB" else "N/A",
-                        subtitle = if (stats.totalRamMb > 0) "of ${stats.totalRamMb} MB" else "System memory",
-                        icon = { Icon(Icons.Default.Memory, contentDescription = null) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    RamMetricCard(stats = stats, modifier = Modifier.weight(1f))
                     MetricCard(
                         title = "Battery",
-                        value = if (stats.batteryPercent >= 0) "${stats.batteryPercent}%" else "N/A",
-                        subtitle = stats.batteryTempC?.let { String.format(Locale.US, "%.1f°C", it) } ?: "Temperature unavailable",
+                        value = stats.batteryPercent?.let { "$it%" } ?: "Unavailable",
+                        subtitle = listOfNotNull(
+                            formatTemperature(stats.batteryTemperatureC).takeUnless { it == "Unavailable" },
+                            stats.batteryStatus
+                        ).ifEmpty { listOf("Battery details unavailable") }.joinToString(" · "),
                         icon = { Icon(Icons.Default.BatteryFull, contentDescription = null) },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
             item {
+                val thermalSubtitle = when {
+                    stats.thermalStatus != null -> "Reported by Android"
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> "Requires Android 10 or newer"
+                    else -> "Thermal status unavailable on this device"
+                }
                 MetricCard(
                     title = "Android thermal status",
-                    value = stats.thermalStatus,
-                    subtitle = "Reported by the Android system",
+                    value = stats.thermalStatus ?: "Unavailable",
+                    subtitle = thermalSubtitle,
                     icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -181,12 +247,11 @@ fun GamingDashboardScreen() {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("FPS measurement", style = MaterialTheme.typography.titleMedium,
+                        Text("Game FPS", style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Not available from the standard Android APIs for another app's game surface. " +
-                                "This helper does not inspect Brawl Stars memory, network traffic, or hidden game data.",
+                            "Android does not provide another app's live game FPS through the standard APIs.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -195,11 +260,54 @@ fun GamingDashboardScreen() {
             }
             item {
                 Text(
-                    "Metrics are read from Android system services only. They are informational and do not guarantee higher game performance or account safety.",
+                    "Metrics are read from Android system services. Refreshing pauses when this screen is not visible.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RamMetricCard(stats: GamingDeviceStats, modifier: Modifier = Modifier) {
+    val totalRam = stats.totalRamMb
+    val usedRam = stats.usedRamMb
+    val availableRam = stats.availableRamMb
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Icon(Icons.Default.Memory, contentDescription = null)
+            Spacer(Modifier.height(8.dp))
+            Text("RAM usage", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (totalRam != null && usedRam != null) {
+                    "${formatMemory(usedRam)} / ${formatMemory(totalRam)}"
+                } else "Unavailable",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                availableRam?.let { "${formatMemory(it)} available" } ?: "System memory unavailable",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            stats.ramUsageFraction?.let { fraction ->
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (stats.lowMemory == true) {
+                Spacer(Modifier.height(6.dp))
+                Text("Android reports low memory", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -228,46 +336,4 @@ private fun MetricCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-}
-
-private fun readStats(context: Context): GamingDeviceStats {
-    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    val memory = ActivityManager.MemoryInfo()
-    activityManager.getMemoryInfo(memory)
-
-    val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-    val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-    val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-    val batteryPercent = if (level >= 0 && scale > 0) (level * 100) / scale else -1
-    val rawTemp = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
-    val batteryTemp = if (rawTemp > 0) rawTemp / 10f else null
-
-    val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        when (powerManager.currentThermalStatus) {
-            PowerManager.THERMAL_STATUS_NONE -> "Normal"
-            PowerManager.THERMAL_STATUS_LIGHT -> "Light"
-            PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
-            PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
-            PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
-            PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
-            PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
-            else -> "Unknown"
-        }
-    } else "Unsupported"
-
-    return GamingDeviceStats(
-        totalRamMb = memory.totalMem / (1024L * 1024L),
-        availableRamMb = memory.availMem / (1024L * 1024L),
-        batteryPercent = batteryPercent,
-        batteryTempC = batteryTemp,
-        thermalStatus = thermalStatus
-    )
-}
-
-private fun formatDuration(seconds: Long): String {
-    val hours = seconds / 3600
-    val minutes = (seconds % 3600) / 60
-    val remainingSeconds = seconds % 60
-    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, remainingSeconds)
 }

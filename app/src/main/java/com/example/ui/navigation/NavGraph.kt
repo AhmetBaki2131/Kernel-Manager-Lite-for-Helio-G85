@@ -57,7 +57,8 @@ fun AppNavGraph(
                     .testTag("bottom_navigation_bar")
             ) {
                 Screen.bottomNavScreens.forEach { screen ->
-                    val isSelected = (currentRoute == screen.route)
+                    val isSelected = currentRoute == screen.route ||
+                        (screen == Screen.More && Screen.moreScreens.any { it.route == currentRoute })
                     NavigationBarItem(
                         selected = isSelected,
                         colors = NavigationBarItemDefaults.colors(
@@ -123,6 +124,17 @@ fun AppNavGraph(
             }
             composable(Screen.Gaming.route) {
                 GamingDashboardScreen()
+            }
+            composable(Screen.More.route) {
+                MoreScreen { route ->
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             }
             composable(Screen.Gpu.route) {
                 GpuControlScreen()

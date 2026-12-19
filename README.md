@@ -4,11 +4,11 @@
 
 > [!WARNING]
 > **This application is currently designed and tested only for MediaTek Helio G85 devices. Compatibility with other chipsets is not guaranteed.**
-# Kernel Manager Lite
+# A05 Brawl Custom
 
-An AI-powered, modern, open-source Kernel Manager for rooted Android devices.
+A05 Brawl Custom is an Android companion app for Galaxy A05 devices, with gaming session and device health tools alongside the project's existing kernel controls.
 
-Kernel Manager Lite gives you full control over your device's kernel with a clean and intuitive interface. It allows you to manage CPU, ZRAM, I/O Scheduler, and other kernel settings while providing intelligent optimization suggestions through Google Gemini AI.
+The Gaming Dashboard reports Android-visible RAM, battery, temperature, and session time. It does not read another app's FPS or private game state.
 
 > **Note:** Some features depend on your kernel and device. Unsupported options are automatically detected and may be unavailable.
 
@@ -59,7 +59,7 @@ Kernel modifications may affect your device's stability. Always understand the c
 
 ## 🚧 Project Status
 
-Kernel Manager Lite is under active development. New features, improvements, and broader device compatibility are added regularly.
+A05 Brawl Custom is under active development. Kernel controls depend on device support and may require root access.
 
 ## 🤝 Contributing
 

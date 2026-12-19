@@ -1,62 +1,53 @@
-# A05 Brawl Custom — development scope
+# A05 Brawl Custom — project scope
 
-## Primary objective: BSD Brawl Friendly Room feature research
+## Product goal
 
-The first product objective is to investigate whether the BSD Brawl feature named
-`ShowOpponentsInFriendlyRoom` can be independently and lawfully implemented for
-A05 Brawl Custom, with the requested experience of showing opponents' selected
-Brawlers directly in Brawl Stars' own Friendly Room interface.
+Build a useful, low-overhead Android companion for the Samsung Galaxy A05
+(SM-A055F/DS, MediaTek Helio G85, 4 GB RAM). Preserve the existing Kotlin and
+Jetpack Compose project and improve its real device tools instead of creating a
+new app from scratch.
 
-The current repository does not contain this integration. The localization key
-confirms the feature's user-facing description, but does not reveal its data
-source or implementation. A technical assessment is maintained in
-[BSD Friendly Room feasibility](BSD-FRIENDLY-ROOM-FEASIBILITY.md).
+## Priority: Gaming Dashboard
 
-Do not replace this primary objective with an unrelated dashboard. Do not claim
-the feature works unless a permitted, documented data interface and a verified
-implementation exist. Do not invent opponent selections.
+- Read RAM, battery level/temperature/status, and Android thermal status from
+  supported Android APIs. Show unavailable values honestly.
+- Provide a user-controlled play-session timer.
+- Refresh only while the relevant screen is visible; avoid frequent polling and
+  background work that does not help the user.
+- Keep the interface responsive on a 4 GB device and use existing dependencies.
+- Do not claim to measure another app's FPS or change game performance unless a
+  supported, verifiable API actually provides that data.
 
-The project must not copy BSD Brawl's closed-source executable code or native
-libraries, patch or repackage Brawl Stars, inject into the game process, read
-private game memory, intercept or manipulate private game traffic, or bypass
-anti-cheat. If the feature requires those methods and no authorized interface
-exists, document the blocker rather than implementing them.
+## Existing functionality to preserve
 
-## Existing helper functionality to preserve
-
-- CPU frequency and governor controls exposed by the installed kernel
+- CPU and GPU controls only for values exposed by the installed kernel
 - ZRAM and I/O scheduler management
-- Device, kernel, battery and temperature information
-- Live system monitoring, benchmark, profiles and settings backup/restore
-- Gaming dashboard using Android-visible device metrics
-- Session notes and before/after performance summaries
-- A05-oriented presets that only use controls already exposed by the device kernel
-- Compatibility checks and confirmation before applying system-level changes
-- Optional visual themes inside this helper app
+- Device, kernel, battery, and temperature information
+- Benchmarks, profiles, logs, and settings backup/restore
+- SysFS explorer and root terminal
+- AI analysis, diagnosis, and history where configured
 
-These helper features are secondary to the BSD Friendly Room research objective.
+Kernel writes require compatible device nodes and may require root. A control
+must report unsupported or failed operations instead of showing success when a
+write did not take effect.
 
-## Boundaries
+## Out of scope
 
-This is a separate Android helper app. It must not patch, inject into, or replace
-Brawl Stars; inspect or disclose hidden opponent selections; manipulate game
-network traffic; automate gameplay; or bypass anti-cheat systems. It does not
-promise protection from game account penalties. Root access does not change these
-boundaries.
+- Showing, tracking, or analyzing opposing players' Brawlers or loadouts
+- Any `ShowOpponentsInFriendlyRoom` or BSD Brawl integration
+- Reading game memory, capturing/decrypting private game traffic, injecting
+  into or modifying a game process, or bypassing anti-cheat
+- Fabricated performance metrics or buttons with no working action
 
-Camera/FOV changes, skins, and other in-game visual modifications are not part
-of this helper scope. Themes and previews may be implemented only inside this
-helper app and must not alter the game client.
+## Build and verification
 
-## Build
-
-GitHub Actions builds a debug APK and runs unit tests on pushes and pull requests
-to `a05-brawl-custom`. The workflow uses JDK 17 and Gradle 9.3.1. The repository
-currently does not include a Gradle Wrapper, so CI installs the pinned Gradle
-version. The workflow's SDK package versions must match the project's actual
-`compileSdk` and Android Gradle Plugin requirements.
+The Android CI workflow runs unit tests, builds a debug APK, and uploads it as
+an artifact on pushes and pull requests to `a05-brawl-custom`. It uses JDK 17,
+Gradle 9.3.1, Android API 36.1, and Build Tools 36.1.0. The repository does not
+include a Gradle Wrapper; CI installs the pinned Gradle version. Report test,
+build, and artifact results from actual workflow runs.
 
 ## License
 
-The existing MIT license is retained. Any third-party code added later must be
-reviewed individually and its license notices and obligations preserved.
+The existing MIT license is retained. Review third-party code and preserve its
+license notices and obligations before adding it.

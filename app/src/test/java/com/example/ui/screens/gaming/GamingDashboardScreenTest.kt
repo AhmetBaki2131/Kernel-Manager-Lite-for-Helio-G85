@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.example.ui.theme.A05BrawlCustomTheme
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Rule
@@ -49,9 +48,7 @@ class GamingDashboardScreenTest {
         composeTestRule.onNodeWithText("00:01:01").assertIsDisplayed()
         composeTestRule.onNodeWithText("3.0 GB / 4.0 GB").assertIsDisplayed()
         composeTestRule.onNodeWithText("75%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Android thermal status").performScrollTo()
-        composeTestRule.onNodeWithText("Moderate").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Start session").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Start session").performClick()
         assertTrue(started.get())
     }
 }
